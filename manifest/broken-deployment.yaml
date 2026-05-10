@@ -1,0 +1,19 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: broken-deployment
+  namespace: default
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: faulty
+  template:
+    metadata:
+      labels:
+        app: faulty
+    spec:
+      containers:
+      - name: broken-container
+        image: busybox
+        command: ['sh', '-c', 'echo "I will crash now"; exit 1']
