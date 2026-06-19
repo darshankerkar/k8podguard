@@ -24,7 +24,12 @@ Clone this repository and run the operator locally using your local `.kube/confi
 ```bash
 go run main.go
 ```
-(You should see: `Starting K8s AutoHeal Operator...`)
+
+The operator checks pod health every 15 seconds by default. To use a different interval:
+
+```bash
+go run main.go --scan-interval=30s
+```
 
 ### 2. Simulate a Failing Pod
 
