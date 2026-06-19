@@ -18,12 +18,18 @@ import (
 
 func main() {
 	var kubeconfig *string
+	var scanInterval time.Duration
 	if home := homedir.HomeDir(); home != "" {
 		kubeconfig = flag.String("kubeconfig", filepath.Join(home, ".kube", "config"), "(optional) absolute path to the kubeconfig file")
 	} else {
 		kubeconfig = flag.String("kubeconfig", "", "absolute path to the kubeconfig file")
 	}
+	flag.DurationVar(&scanInterval, "scan-interval", 15*time.Second, "interval between pod health checks")
 	flag.Parse()
+	if scanInterval <= 0 {
+		fmt.Println("Error: scan-interval must be greater than zero")
+		os.Exit(1)
+	}
 
 	// Use in-cluster config if running inside Kubernetes, else use kubeconfig
 	config, err := rest.InClusterConfig()
@@ -41,10 +47,10 @@ func main() {
 		os.Exit(1)
 	}
 
-	fmt.Println("Starting K8s AutoHeal Operator...")
-	
-	// Watch pods every 15 seconds
-	ticker := time.NewTicker(15 * time.Second)
+	fmt.Printf("Starting K8s AutoHeal Operator (scan interval: %s)...\n", scanInterval)
+
+	// Check pods at the configured interval.
+	ticker := time.NewTicker(scanInterval)
 	defer ticker.Stop()
 
 	for {
@@ -82,7 +88,7 @@ func isCrashLoopBackOff(pod *corev1.Pod) bool {
 }
 
 func healWorkload(ctx context.Context, clientset *kubernetes.Clientset, pod *corev1.Pod) {
-	// Simple Phase 1 Auto-Heal: 
+	// Simple Phase 1 Auto-Heal:
 	// We delete the Pod. If it belongs to a ReplicaSet/Deployment, the controller will automatically recreate it.
 	fmt.Printf("[ACTION] Deleting Pod %s to force restart...\n", pod.Name)
 	err := clientset.CoreV1().Pods(pod.Namespace).Delete(ctx, pod.Name, metav1.DeleteOptions{})
